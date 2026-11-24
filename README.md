@@ -1,7 +1,8 @@
 # friendlyplay-helper
 
 Einfache Anbindung von Silverstripe 6 an [friendlyplay](https://friendlyplay.atw.cx/wiki):
-Ergebnisse in Leaderboards eintragen, Ranglisten abrufen, Spieler verwalten und Signale auslösen.
+Ergebnisse in Leaderboards eintragen, Ranglisten abrufen, Spieler verwalten, Signale auslösen
+und Achievements freischalten.
 
 ```php
 FriendlyPlay::singleton()->Leaderboards->add('highscore', 1250, 'player-42');
@@ -16,7 +17,8 @@ geheime Zugangscode bleibt auf dem Server und gelangt nie in den Browser.
 
 In friendlyplay das Spiel öffnen → **API-Zugang** → neuen Zugang anlegen und die nötigen Rechte
 anhaken (zum Eintragen von Ergebnissen mindestens „Leaderboard-Ergebnisse eintragen“, zum
-Anzeigen von Ranglisten „lesen“, für `Players` „Spieler verwalten“).
+Anzeigen von Ranglisten und Achievements „lesen“, für `Players` „Spieler verwalten“, für
+`Achievements->unlock()`/`revoke()` „Achievements freischalten und entziehen“).
 
 Notiere dir **Zugangs-ID** (`gk_…`) und **Zugangscode** (`gs_…`). Den Code zeigt friendlyplay
 **nur einmal** an.
@@ -42,9 +44,9 @@ FRIENDLYPLAY_CODE="gs_…"     # Zugangscode – geheim, nie committen!
 
 Optional: `FRIENDLYPLAY_URL`, falls nicht `https://friendlyplay.atw.cx` verwendet wird.
 
-### 4. Leaderboards und Signale in friendlyplay anlegen
+### 4. Leaderboards, Signale und Achievements in friendlyplay anlegen
 
-Leaderboards und Signale legst du in der friendlyplay-Oberfläche an, nicht im Code. Im Code
+Leaderboards, Signale und Achievements legst du in der friendlyplay-Oberfläche an, nicht im Code. Im Code
 sprichst du sie über ihren **Key** an (z. B. `highscore`). Einstellungen beim Leaderboard:
 
 - **Werte**: Zahl oder Zeit (Zeit wird in Millisekunden übertragen)
@@ -97,6 +99,24 @@ Spieler behält und das neue Ergebnis nicht besser war.
 $fp->Signals->trigger('station-erreicht', ['station' => 3], 'player-42');
 ```
 
+**Achievements:** Achievements mit Bedingungen (z. B. „10× `station-erreicht`“) schaltet
+friendlyplay beim Auslösen der Signale selbst frei. Was dabei neu freigeschaltet wurde, steht in
+der Antwort, etwa um es direkt im Spiel anzuzeigen:
+
+```php
+$signal = $fp->Signals->trigger('station-erreicht', ['station' => 10], 'player-42');
+foreach ($signal['unlockedAchievements'] ?? [] as $achievement) {
+    // $achievement['title'], ['icon'], ['unlockedDescription'], ['level'] …
+}
+```
+
+Achievements ohne Bedingungen (oder als Belohnung außer der Reihe) schaltet das Spiel selbst frei:
+
+```php
+$fp->Achievements->unlock('geheimer-raum', 'player-42');   // nichts passiert, wenn er es schon hat
+$fp->Achievements->revoke('geheimer-raum', 'player-42');   // wieder entziehen
+```
+
 **Viele Einträge auf einmal** (Fehler einzelner Einträge stehen im Ergebnis, statt eine
 Exception auszulösen):
 
@@ -120,10 +140,21 @@ $fp->Players->get('player-42');               // Spieler oder null
 $fp->Players->all('mia');                     // alle, optional gefiltert
 
 $fp->Signals->all();                          // Signale mit ihren Feldern
+
+$fp->Achievements->all();                         // alle Achievements, auch versteckte
+$fp->Achievements->forPlayer('player-42');        // alle mit Fortschritt: unlocked, unlockedAt, progress
+$fp->Achievements->unlocked('player-42');         // nur die freigeschalteten
+$fp->Achievements->get('entdecker', 'player-42'); // eins mit Fortschritt
+$fp->Achievements->has('entdecker', 'player-42'); // true / false
 $fp->game();                                  // alles zum Spiel auf einmal
 ```
 
 Alle Rückgaben sind einfache Arrays (das JSON von friendlyplay).
+
+Ein Achievement enthält `key`, `title`, `lockedDescription`, `unlockedDescription`, `hidden`,
+`category`, `level`, `icon` (URL, 512×512) und `conditions`. Mit Spieler kommen `unlocked`,
+`unlockedAt` und `progress` dazu, z. B. `[['signal' => 'station-erreicht', 'count' => 7, 'required' => 10]]`.
+Versteckte Achievements (`hidden`) solltest du erst nach dem Freischalten anzeigen.
 
 ## Hat es geklappt?
 
@@ -135,7 +166,7 @@ einmal nicht erreichbar ist. Am Rückgabewert siehst du direkt, ob die Anfrage d
 | Array mit Daten | erfolgreich |
 | `false` | Fehler (bei `delete()`: `true` / `false`) |
 | `null` | nur bei `get()`: gibt es nicht |
-| `[]` | bei `all()`: leer **oder** Fehler, siehe `lastError()` |
+| `[]` | bei `all()`, `forPlayer()`, `unlocked()`: leer **oder** Fehler, siehe `lastError()` |
 
 ```php
 if ($fp->Leaderboards->add('highscore', $score, 'player-' . $player->ID)) {

@@ -2,6 +2,7 @@
 
 namespace Atwx\FriendlyPlay;
 
+use Atwx\FriendlyPlay\Resources\Achievements;
 use Atwx\FriendlyPlay\Resources\Leaderboards;
 use Atwx\FriendlyPlay\Resources\Players;
 use Atwx\FriendlyPlay\Resources\Sessions;
@@ -20,6 +21,7 @@ use SilverStripe\Core\Injector\Injectable;
  *     $fp->Leaderboards->add('highscore', 1250, 'user-42');
  *     $fp->Leaderboards->ranking('highscore', 10);
  *     $fp->Signals->trigger('station-erreicht', ['station' => 3], 'user-42');
+ *     $fp->Achievements->unlock('geheimer-raum', 'user-42');
  *
  * Zugangsdaten kommen aus der Umgebung: FRIENDLYPLAY_ACCESS (gk_…),
  * FRIENDLYPLAY_CODE (gs_…) und optional FRIENDLYPLAY_URL.
@@ -55,6 +57,7 @@ class FriendlyPlay
     public readonly Leaderboards $Leaderboards;
     public readonly Signals $Signals;
     public readonly Sessions $Sessions;
+    public readonly Achievements $Achievements;
 
     /** Wird per Injector gesetzt (siehe $dependencies). */
     public ?LoggerInterface $logger = null;
@@ -72,6 +75,7 @@ class FriendlyPlay
         $this->Leaderboards = new Leaderboards($this);
         $this->Signals = new Signals($this);
         $this->Sessions = new Sessions($this);
+        $this->Achievements = new Achievements($this);
     }
 
     /** Sind Zugangs-ID und Zugangscode gesetzt? */

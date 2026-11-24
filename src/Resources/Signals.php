@@ -28,7 +28,8 @@ class Signals extends Resource
      * werden abgelehnt (false, lastError()->isInvalid(); es wird nichts gespeichert).
      *
      * @param array<string, mixed> $fields Feld-Key => Wert
-     * @return array<mixed>|false das ausgelöste Signal (id, signal, at, player, fields)
+     * @return array<mixed>|false das ausgelöste Signal (id, signal, at, player, fields,
+     *         unlockedAchievements = durch dieses Signal neu freigeschaltete Achievements)
      */
     public function trigger(
         string $key,

@@ -224,6 +224,54 @@ class ClientTest extends TestCase
         $this->assertNull($fp->Players->get('user-42'));
     }
 
+    public function testAchievementUnlockAndRevokeUsePlayerPath(): void
+    {
+        $fp = new FriendlyPlay($this->client(
+            $this->json(201, ['key' => 'geheimer-raum', 'unlocked' => true]),
+            $this->json(200, ['key' => 'geheimer-raum', 'unlocked' => false])
+        ));
+
+        $this->assertTrue($fp->Achievements->unlock('geheimer-raum', 'user 42')['unlocked']);
+        $this->assertFalse($fp->Achievements->revoke('geheimer-raum', 'user 42')['unlocked']);
+
+        $unlock = $this->history[0]['request'];
+        $this->assertSame('PUT', $unlock->getMethod());
+        $this->assertSame(
+            '/api/game/v1/players/user%2042/achievements/geheimer-raum',
+            $unlock->getUri()->getPath()
+        );
+        $this->assertSame('', (string) $unlock->getBody());
+        $this->assertSame('DELETE', $this->history[1]['request']->getMethod());
+    }
+
+    public function testAchievementsForPlayerAndUnlockedFilter(): void
+    {
+        $items = ['items' => [
+            ['key' => 'entdecker', 'unlocked' => false],
+            ['key' => 'erste-schritte', 'unlocked' => true],
+        ]];
+        $fp = new FriendlyPlay($this->client($this->json(200, $items), $this->json(200, $items)));
+
+        $this->assertCount(2, $fp->Achievements->forPlayer('user-42'));
+        $this->assertSame(
+            '/api/game/v1/players/user-42/achievements',
+            $this->history[0]['request']->getUri()->getPath()
+        );
+        $this->assertSame(['erste-schritte'], array_column($fp->Achievements->unlocked('user-42'), 'key'));
+    }
+
+    public function testAchievementHasIsFalseOnError(): void
+    {
+        $fp = (new FriendlyPlay($this->client(
+            $this->json(200, ['key' => 'entdecker', 'unlocked' => true]),
+            $this->json(404, ['error' => 'Unknown player'])
+        )))->setThrowExceptions(false);
+
+        $this->assertTrue($fp->Achievements->has('entdecker', 'user-42'));
+        $this->assertFalse($fp->Achievements->has('entdecker', 'user-43'));
+        $this->assertTrue($fp->lastError()->isNotFound());
+    }
+
     public function testListsArePaged(): void
     {
         $fp = new FriendlyPlay($this->client(
