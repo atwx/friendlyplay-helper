@@ -272,6 +272,52 @@ class ClientTest extends TestCase
         $this->assertTrue($fp->lastError()->isNotFound());
     }
 
+    public function testNoLanguageSendsNoLangParameter(): void
+    {
+        $fp = new FriendlyPlay($this->client($this->json(200, ['items' => []])));
+        $fp->Achievements->forPlayer('user-42');
+
+        $this->assertSame('', $this->history[0]['request']->getUri()->getQuery());
+    }
+
+    public function testLanguageIsSentWithAchievementsSignalsGameAndBatch(): void
+    {
+        $fp = (new FriendlyPlay($this->client(
+            $this->json(200, ['items' => []]),
+            $this->json(201, ['id' => 1, 'unlockedAchievements' => []]),
+            $this->json(200, ['game' => []]),
+            $this->json(200, ['results' => []]),
+            $this->json(201, ['kept' => true])
+        )))->setLanguage('de_DE');
+
+        $fp->Achievements->forPlayer('user-42');
+        $fp->Signals->trigger('start', [], 'user-42');
+        $fp->game();
+        $fp->batch([['signal' => 'start']]);
+        $fp->Leaderboards->add('highscore', 1, 'user-42');
+
+        foreach ([0, 1, 2, 3] as $i) {
+            $this->assertSame('lang=de-DE', $this->history[$i]['request']->getUri()->getQuery());
+        }
+        $this->assertSame('', $this->history[4]['request']->getUri()->getQuery());
+    }
+
+    public function testLanguageListAndWithLanguageRestores(): void
+    {
+        $fp = new FriendlyPlay($this->client(
+            $this->json(200, ['items' => []]),
+            $this->json(200, ['items' => []])
+        ));
+        $fp->setLanguage('en');
+
+        $fp->withLanguage(['fr', 'en'], fn() => $fp->Achievements->forPlayer('user-42'));
+        $this->assertSame('en', $fp->getLanguage());
+        $fp->Achievements->forPlayer('user-42');
+
+        $this->assertSame('lang=fr%2C%20en', $this->history[0]['request']->getUri()->getQuery());
+        $this->assertSame('lang=en', $this->history[1]['request']->getUri()->getQuery());
+    }
+
     public function testListsArePaged(): void
     {
         $fp = new FriendlyPlay($this->client(

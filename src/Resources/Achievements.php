@@ -15,8 +15,12 @@ use Atwx\FriendlyPlay\Client;
  *
  * Ein Achievement ist ein Array mit key, title, lockedDescription,
  * unlockedDescription, hidden, category, level, icon (URL, 512×512) und
- * conditions (list von {signal, count}). Für einen Spieler kommen unlocked,
+ * conditions (list von {signal, count}) sowie language (Sprache der Texte,
+ * null wenn das Spiel keine Sprachen hat). Für einen Spieler kommen unlocked,
  * unlockedAt und progress (list von {signal, count, required}) dazu.
+ *
+ * Titel, Beschreibungen und Kategorie kommen in der Sprache von
+ * $fp->setLanguage('en') (sonst der ersten Sprache des Spiels).
  *
  * Lesen braucht das Recht „lesen“, unlock()/revoke() das Recht
  * „Achievements freischalten und entziehen“.
@@ -31,7 +35,7 @@ class Achievements extends Resource
      */
     public function all(): array
     {
-        return $this->fetchAll('/achievements');
+        return $this->fetchAll('/achievements', $this->lang());
     }
 
     /**
@@ -42,7 +46,7 @@ class Achievements extends Resource
      */
     public function forPlayer(string $player): array
     {
-        $result = $this->send('GET', $this->playerPath($player));
+        $result = $this->send('GET', $this->playerPath($player), null, $this->lang());
 
         return $result ? ($result['items'] ?? []) : [];
     }
@@ -68,7 +72,7 @@ class Achievements extends Resource
      */
     public function get(string $key, string $player): array|false
     {
-        return $this->send('GET', $this->playerPath($player, $key));
+        return $this->send('GET', $this->playerPath($player, $key), null, $this->lang());
     }
 
     /** Hat der Spieler das Achievement freigeschaltet? false auch bei Fehler. */
@@ -87,7 +91,7 @@ class Achievements extends Resource
      */
     public function unlock(string $key, string $player): array|false
     {
-        return $this->send('PUT', $this->playerPath($player, $key));
+        return $this->send('PUT', $this->playerPath($player, $key), null, $this->lang());
     }
 
     /**
@@ -98,7 +102,7 @@ class Achievements extends Resource
      */
     public function revoke(string $key, string $player): array|false
     {
-        return $this->send('DELETE', $this->playerPath($player, $key));
+        return $this->send('DELETE', $this->playerPath($player, $key), null, $this->lang());
     }
 
     private function playerPath(string $player, ?string $key = null): string

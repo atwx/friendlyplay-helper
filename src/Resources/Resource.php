@@ -24,6 +24,16 @@ abstract class Resource
     }
 
     /**
+     * ?lang=… für Antworten mit übersetzbaren Texten, siehe FriendlyPlay::setLanguage().
+     *
+     * @return array<string, string>
+     */
+    protected function lang(): array
+    {
+        return $this->friendlyPlay->languageQuery();
+    }
+
+    /**
      * Signierte Anfrage; false bei Fehler.
      *
      * @param array<mixed>|null $body

@@ -29,7 +29,8 @@ class Signals extends Resource
      *
      * @param array<string, mixed> $fields Feld-Key => Wert
      * @return array<mixed>|false das ausgelöste Signal (id, signal, at, player, fields,
-     *         unlockedAchievements = durch dieses Signal neu freigeschaltete Achievements)
+     *         unlockedAchievements = durch dieses Signal neu freigeschaltete Achievements,
+     *         Texte in der Sprache von $fp->setLanguage())
      */
     public function trigger(
         string $key,
@@ -45,6 +46,6 @@ class Signals extends Resource
             $body['at'] = $at->format(DATE_ATOM);
         }
 
-        return $this->send('POST', '/signals/' . Client::segment($key), $body);
+        return $this->send('POST', '/signals/' . Client::segment($key), $body, $this->lang());
     }
 }

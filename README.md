@@ -152,9 +152,37 @@ $fp->game();                                  // alles zum Spiel auf einmal
 Alle Rückgaben sind einfache Arrays (das JSON von friendlyplay).
 
 Ein Achievement enthält `key`, `title`, `lockedDescription`, `unlockedDescription`, `hidden`,
-`category`, `level`, `icon` (URL, 512×512) und `conditions`. Mit Spieler kommen `unlocked`,
-`unlockedAt` und `progress` dazu, z. B. `[['signal' => 'station-erreicht', 'count' => 7, 'required' => 10]]`.
+`category`, `level`, `icon` (URL, 512×512), `conditions` und `language` (siehe [Sprachen](#sprachen)).
+Mit Spieler kommen `unlocked`, `unlockedAt` und `progress` dazu,
+z. B. `[['signal' => 'station-erreicht', 'count' => 7, 'required' => 10]]`.
 Versteckte Achievements (`hidden`) solltest du erst nach dem Freischalten anzeigen.
+
+## Sprachen
+
+Hat das Spiel in friendlyplay mehrere Sprachen (Spielmenü → **Sprachen**), kommen Titel,
+Beschreibungen und Kategorie der Achievements in der gewünschten Sprache zurück. Das gilt auch
+für `unlockedAchievements` bei `Signals->trigger()` und `batch()`:
+
+```php
+$fp->setLanguage('en');                     // ab jetzt für alle Anfragen
+$fp->setLanguage(['fr', 'en']);             // der Reihe nach probieren
+$fp->setLanguage(null);                     // zurück zur Konfiguration
+
+$fp->withLanguage('en', fn() => $fp->Achievements->forPlayer('player-42'));  // nur für diesen Aufruf
+```
+
+Oder fest per YAML, wahlweise passend zur aktuellen Silverstripe-Locale (`de_DE` → `de`):
+
+```yaml
+Atwx\FriendlyPlay\FriendlyPlay:
+  language: 'en'
+  # oder:
+  use_locale: true
+```
+
+Ist keine Sprache gesetzt, das Spiel hat sie nicht oder eine Übersetzung fehlt, liefert
+friendlyplay die erste Sprache des Spiels. In welcher Sprache die Texte sind, steht im Feld
+`language` des Achievements.
 
 ## Hat es geklappt?
 
@@ -200,8 +228,8 @@ Fehlende Zugangsdaten in der `.env` sind ebenfalls ein Fehler (`false`). Mit
   30 Minuten gültig. Damit kann der Browser im Namen des Spielers selbst Ergebnisse eintragen.
 - **Low-Level:** `$fp->getClient()->request('GET', '/leaderboards')` erlaubt beliebige
   signierte Aufrufe der Spiel-API.
-- **Konfiguration per YAML:** `Atwx\FriendlyPlay\FriendlyPlay.base_url`, `.timeout` (Sekunden)
-  und `.throw_exceptions`.
+- **Konfiguration per YAML:** `Atwx\FriendlyPlay\FriendlyPlay.base_url`, `.timeout` (Sekunden),
+  `.throw_exceptions`, `.language` und `.use_locale`.
 - Der Low-Level-Client wirft immer `FriendlyPlayException`.
 - API-Referenz: [friendlyplay-Wiki → Für Entwickler](https://friendlyplay.atw.cx/wiki/entwickler)
 

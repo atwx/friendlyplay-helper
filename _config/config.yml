@@ -8,3 +8,7 @@ Name: friendlyplay-helper
 Atwx\FriendlyPlay\FriendlyPlay:
   base_url: 'https://friendlyplay.atw.cx'
   timeout: 5
+  # Sprache der Achievement-Texte, z.B. 'en' oder 'fr, en' (null = erste Sprache des Spiels)
+  # language: 'en'
+  # true = ohne language die aktuelle Silverstripe-Locale verwenden (de_DE → de)
+  # use_locale: true
