@@ -7,8 +7,12 @@ use Atwx\FriendlyPlay\Client;
 /**
  * Spieler des Spiels: $fp->Players->add('user-42', 'Mia').
  *
- * Ein Spieler ist ein Array mit identifier, name, displayName und – nur mit
- * dem Recht „Spieler verwalten“ – hash. Ändern/Anlegen/Löschen braucht dieses Recht.
+ * Ein Spieler ist ein Array mit identifier, name, displayName, settings,
+ * fields (Zusatzfelder, ['team' => 'Rot', …]) und – nur mit dem Recht
+ * „Spieler verwalten“ – hash. Ändern/Anlegen/Löschen braucht dieses Recht.
+ *
+ * Zusatzfelder legst du in friendlyplay beim Spiel fest (Spieler → Zusatzfelder);
+ * $fp->game()['playerFields'] listet sie mit key, title und type.
  * Bei Fehlern kommt false zurück, Details liefert $fp->lastError().
  */
 class Players extends Resource
@@ -38,22 +42,30 @@ class Players extends Resource
 
     /**
      * Legt einen Spieler an. Ohne $hash erzeugt friendlyplay einen.
-     * Gibt es die Kennung schon, kommt false (lastError()->isInvalid()).
+     * Gibt es die Kennung schon oder passt ein Zusatzfeld nicht, kommt false
+     * (lastError()->isInvalid()).
      *
+     * @param array<string, mixed> $fields Zusatzfelder, z.B. ['team' => 'Rot', 'level' => 3]
      * @return array<mixed>|false der Spieler inkl. hash
      */
-    public function add(string $identifier, ?string $name = null, ?string $hash = null): array|false
-    {
+    public function add(
+        string $identifier,
+        ?string $name = null,
+        ?string $hash = null,
+        array $fields = []
+    ): array|false {
         return $this->send('POST', '/players', array_filter([
             'identifier' => $identifier,
             'name' => $name,
             'hash' => $hash,
+            'fields' => $fields ? (object) $fields : null,
         ], fn($v) => $v !== null));
     }
 
     /**
      * Ändert einen Spieler. Mögliche Schlüssel: identifier, name ("" entfernt
-     * den Namen), hash, newHash (true = neuen Hash erzeugen).
+     * den Namen), hash, newHash (true = neuen Hash erzeugen), settings,
+     * fields (Zusatzfelder, siehe saveFields()).
      *
      * @param array<string, mixed> $changes
      * @return array<mixed>|false der geänderte Spieler inkl. hash
@@ -71,6 +83,32 @@ class Players extends Resource
     public function rename(string $identifier, ?string $name): array|false
     {
         return $this->update($identifier, ['name' => $name ?? '']);
+    }
+
+    /**
+     * Setzt Zusatzfelder des Spielers. Nicht genannte Felder bleiben, wie sie
+     * sind; null (oder "") leert eines. Ein unbekannter Key oder falscher Typ
+     * lehnt alles ab (false, lastError()->isInvalid()).
+     *
+     * @param array<string, mixed> $fields z.B. ['team' => 'Blau', 'level' => null]
+     * @return array<mixed>|false der geänderte Spieler
+     */
+    public function saveFields(string $identifier, array $fields): array|false
+    {
+        return $this->update($identifier, ['fields' => (object) $fields]);
+    }
+
+    /**
+     * Die Zusatzfelder des Spielers (key => Wert, nur die mit Wert).
+     * null, wenn es ihn nicht gibt oder bei Fehler (siehe lastError()).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function fields(string $identifier): ?array
+    {
+        $player = $this->get($identifier);
+
+        return $player ? ($player['fields'] ?? []) : null;
     }
 
     /**

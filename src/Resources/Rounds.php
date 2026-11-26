@@ -8,7 +8,9 @@ use Atwx\FriendlyPlay\Client;
  * Spielrunden (Runden, Matches, Durchgänge): $fp->Rounds->start('match-8812', ['user-42', 'user-7']).
  *
  * Eine Spielrunde ist ein Array mit key, title, status (running|finished),
- * startedAt, endedAt, settings (JSON des Spiels), players (list von
+ * startedAt, endedAt, settings (JSON des Spiels), fields (Zusatzfelder,
+ * ['karte' => 'Hafen', …]; festgelegt beim Spiel, siehe
+ * $fp->game()['roundFields']), players (list von
  * Teilnahmen) und signalCount. Eine Teilnahme ist ein Array mit identifier,
  * displayName, progress (JSON des Spiels) und joinedAt.
  *
@@ -71,25 +73,29 @@ class Rounds extends Resource
      * @param list<string> $players Kennungen der teilnehmenden Spieler
      * @param mixed $settings Einstellungen der Runde (beliebiges JSON, z.B. ['map' => 'harbour'])
      * @param string|null $title Name der Runde
+     * @param array<string, mixed> $fields Zusatzfelder der Runde, z.B. ['karte' => 'Hafen']
      * @return array<mixed>|false die neue Runde
      */
     public function start(
         ?string $key = null,
         array $players = [],
         mixed $settings = null,
-        ?string $title = null
+        ?string $title = null,
+        array $fields = []
     ): array|false {
         return $this->send('POST', '/rounds', array_filter([
             'key' => $key,
             'title' => $title,
             'settings' => $settings,
+            'fields' => $fields ? (object) $fields : null,
             'players' => $players ? array_values($players) : null,
         ], fn($v) => $v !== null));
     }
 
     /**
      * Ändert eine Runde. Mögliche Schlüssel: title, status (running|finished),
-     * settings (ersetzt die Einstellungen; null entfernt sie).
+     * settings (ersetzt die Einstellungen; null entfernt sie), fields
+     * (Zusatzfelder, siehe saveFields()).
      *
      * @param array<string, mixed> $changes
      * @return array<mixed>|false die geänderte Runde
@@ -117,6 +123,19 @@ class Rounds extends Resource
     public function saveSettings(string $key, mixed $settings): array|false
     {
         return $this->update($key, ['settings' => $settings]);
+    }
+
+    /**
+     * Setzt Zusatzfelder der Runde. Nicht genannte Felder bleiben, wie sie
+     * sind; null (oder "") leert eines. Ein unbekannter Key oder falscher Typ
+     * lehnt alles ab (false, lastError()->isInvalid()).
+     *
+     * @param array<string, mixed> $fields z.B. ['karte' => 'Wüste']
+     * @return array<mixed>|false die geänderte Runde
+     */
+    public function saveFields(string $key, array $fields): array|false
+    {
+        return $this->update($key, ['fields' => (object) $fields]);
     }
 
     /**

@@ -84,6 +84,21 @@ $fp->Players->rename('player-42', 'Mia M.');
 $fp->Players->delete('player-42');          // löscht auch seine Ergebnisse
 ```
 
+**Zusatzfelder für Spieler.** Legst du in friendlyplay beim Spiel Zusatzfelder für Spieler fest
+(Spielmenü **Spieler** → **Zusatzfelder**, z. B. „Team“ als Text, „Level“ als Ganzzahl), setzt du
+sie über ihren Key:
+
+```php
+$fp->Players->add('player-42', 'Mia', fields: ['team' => 'Rot', 'level' => 1]);
+$fp->Players->saveFields('player-42', ['level' => 2]);       // nur level ändert sich
+$fp->Players->saveFields('player-42', ['team' => null]);     // null leert ein Feld
+$fp->Players->fields('player-42');                           // ['level' => 2] oder null
+```
+
+Nicht genannte Felder bleiben, wie sie sind. Ein unbekannter Key oder ein Wert mit falschem Typ
+lehnt die ganze Anfrage ab (`false`, `lastError()->isInvalid()`). Welche Felder es gibt, steht in
+`$fp->game()['playerFields']` (je `key`, `title`, `type`).
+
 **Ergebnis eintragen:**
 
 ```php
@@ -148,7 +163,7 @@ $fp->Leaderboards->ranking('punkte', 10, round: 'match-8812');  // nur die Ergeb
 $fp->Leaderboards->get('highscore');          // Einstellungen + entryCount
 $fp->Leaderboards->all();
 
-$fp->Players->get('player-42');               // Spieler oder null
+$fp->Players->get('player-42');               // Spieler oder null, mit fields (Zusatzfelder)
 $fp->Players->all('mia');                     // alle, optional gefiltert
 
 $fp->Signals->all();                          // Signale mit ihren Feldern
@@ -187,6 +202,7 @@ $fp->Rounds->progress('match-8812', 'player-42');                    // ['level'
 $fp->Rounds->leave('match-8812', 'player-9');                        // Fortschritt verschwindet
 
 $fp->Rounds->saveSettings('match-8812', ['map' => 'desert']);
+$fp->Rounds->saveFields('match-8812', ['karte' => 'Wüste']);         // Zusatzfelder, siehe unten
 $fp->Rounds->update('match-8812', ['title' => 'Finale (Rückspiel)']);
 $fp->Rounds->finish('match-8812');                                   // beendet, endedAt wird gesetzt
 $fp->Rounds->delete('match-8812');   // Signale und Ergebnisse bleiben, nur ohne Runde
@@ -203,8 +219,13 @@ $fp->Rounds->participant('match-8812', 'player-42');  // Teilnahme oder null
 ```
 
 Eine Runde enthält `key`, `title`, `status` (`running`/`finished`), `startedAt`, `endedAt`,
-`settings`, `signalCount` und `players`. Jede Teilnahme in `players` hat `identifier`,
+`settings`, `fields`, `signalCount` und `players`. Jede Teilnahme in `players` hat `identifier`,
 `displayName`, `progress` und `joinedAt`.
+
+Wie Spieler können auch Runden **Zusatzfelder** haben (Spielmenü **Spielrunden** →
+**Zusatzfelder**, Liste in `$fp->game()['roundFields']`). Beim Starten gibst du sie mit
+`fields:` mit (`$fp->Rounds->start('match-8812', fields: ['karte' => 'Hafen'])`), danach mit
+`saveFields()` – nicht genannte bleiben, `null` leert eines.
 
 Signale und Ergebnisse ordnest du mit `round:` einer Runde zu (bei `Signals->trigger()`,
 `Leaderboards->add()`, `BatchItem::signal()` und `BatchItem::score()`). Nimmt der Spieler noch
@@ -248,7 +269,7 @@ einmal nicht erreichbar ist. Am Rückgabewert siehst du direkt, ob die Anfrage d
 |---|---|
 | Array mit Daten | erfolgreich |
 | `false` | Fehler (bei `delete()`: `true` / `false`) |
-| `null` | nur bei `get()`, `participant()`: gibt es nicht |
+| `null` | nur bei `get()`, `participant()`, `Players->fields()`: gibt es nicht |
 | `[]` | bei `all()`, `running()`, `forPlayer()`, `unlocked()`: leer **oder** Fehler, siehe `lastError()` |
 
 ```php

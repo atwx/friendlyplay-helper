@@ -257,9 +257,11 @@ class FriendlyPlay
     }
 
     /**
-     * Das Spiel mit seinen Leaderboards und Signalen; false bei Fehler.
+     * Das Spiel mit seinen Leaderboards, Signalen, Achievements, Sprachen und
+     * Zusatzfeldern (playerFields, roundFields: je list von key, title, type); false bei Fehler.
      *
      * @return array{game: array<mixed>, leaderboards: list<array<mixed>>, signals: list<array<mixed>>,
+     *               playerFields: list<array<mixed>>, roundFields: list<array<mixed>>,
      *               scopes: list<string>}|false
      */
     public function game(): array|false

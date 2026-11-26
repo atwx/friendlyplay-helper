@@ -172,6 +172,30 @@ class ClientTest extends TestCase
         $this->assertSame('{"identifier":"user-42","name":"Mia"}', (string) $request->getBody());
     }
 
+    public function testPlayerFieldsAreSentAsObject(): void
+    {
+        $fp = new FriendlyPlay($this->client(
+            $this->json(201, ['identifier' => 'user-42', 'fields' => ['team' => 'Rot']]),
+            $this->json(200, ['identifier' => 'user-42', 'fields' => ['team' => 'Blau']]),
+            $this->json(200, ['identifier' => 'user-42', 'fields' => ['team' => 'Blau']]),
+            $this->json(404, ['error' => 'Unknown player'])
+        ));
+
+        $fp->Players->add('user-42', fields: ['team' => 'Rot', 'level' => 3]);
+        $fp->Players->saveFields('user-42', ['team' => 'Blau', 'level' => null]);
+        $this->assertSame(['team' => 'Blau'], $fp->Players->fields('user-42'));
+        $this->assertNull($fp->Players->fields('user-43'));
+
+        $this->assertSame(
+            '{"identifier":"user-42","fields":{"team":"Rot","level":3}}',
+            (string) $this->history[0]['request']->getBody()
+        );
+        $request = $this->history[1]['request'];
+        $this->assertSame('PATCH', $request->getMethod());
+        $this->assertSame('/api/game/v1/players/user-42', $request->getUri()->getPath());
+        $this->assertSame('{"fields":{"team":"Blau","level":null}}', (string) $request->getBody());
+    }
+
     public function testFailedRequestReturnsFalseAndKeepsError(): void
     {
         $fp = (new FriendlyPlay($this->client(
@@ -349,6 +373,23 @@ class ClientTest extends TestCase
             (string) $request->getBody()
         );
         $this->assertSame('[]', (string) $this->history[1]['request']->getBody());
+    }
+
+    public function testRoundFieldsOnStartAndSave(): void
+    {
+        $fp = new FriendlyPlay($this->client(
+            $this->json(201, ['key' => 'm1']),
+            $this->json(200, ['key' => 'm1'])
+        ));
+
+        $fp->Rounds->start('m1', fields: ['karte' => 'Hafen']);
+        $fp->Rounds->saveFields('m1', ['karte' => 'Wüste']);
+
+        $this->assertSame('{"key":"m1","fields":{"karte":"Hafen"}}', (string) $this->history[0]['request']->getBody());
+        $request = $this->history[1]['request'];
+        $this->assertSame('PATCH', $request->getMethod());
+        $this->assertSame('/api/game/v1/rounds/m1', $request->getUri()->getPath());
+        $this->assertSame('{"fields":{"karte":"Wüste"}}', (string) $request->getBody());
     }
 
     public function testRoundListFiltersAndFinish(): void
