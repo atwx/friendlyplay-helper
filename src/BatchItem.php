@@ -22,9 +22,15 @@ class BatchItem
         string $leaderboard,
         int|float|string $value,
         ?string $player = null,
-        ?string $name = null
+        ?string $name = null,
+        ?string $round = null
     ): array {
-        return ['leaderboard' => $leaderboard, 'value' => $value] + Resource::who($player, $name);
+        $item = ['leaderboard' => $leaderboard, 'value' => $value] + Resource::who($player, $name);
+        if ($round !== null) {
+            $item['round'] = $round;
+        }
+
+        return $item;
     }
 
     /**
@@ -35,7 +41,8 @@ class BatchItem
         string $key,
         array $fields = [],
         ?string $player = null,
-        ?DateTimeInterface $at = null
+        ?DateTimeInterface $at = null,
+        ?string $round = null
     ): array {
         $item = ['signal' => $key, 'fields' => (object) $fields];
         if ($player !== null) {
@@ -43,6 +50,9 @@ class BatchItem
         }
         if ($at !== null) {
             $item['at'] = $at->format(DATE_ATOM);
+        }
+        if ($round !== null) {
+            $item['round'] = $round;
         }
 
         return $item;

@@ -28,6 +28,7 @@ class Signals extends Resource
      * werden abgelehnt (false, lastError()->isInvalid(); es wird nichts gespeichert).
      *
      * @param array<string, mixed> $fields Feld-Key => Wert
+     * @param string|null $round Key der Spielrunde, in der es passiert ist; der Spieler nimmt dann an ihr teil
      * @return array<mixed>|false das ausgelöste Signal (id, signal, at, player, fields,
      *         unlockedAchievements = durch dieses Signal neu freigeschaltete Achievements,
      *         Texte in der Sprache von $fp->setLanguage())
@@ -36,7 +37,8 @@ class Signals extends Resource
         string $key,
         array $fields = [],
         ?string $player = null,
-        ?DateTimeInterface $at = null
+        ?DateTimeInterface $at = null,
+        ?string $round = null
     ): array|false {
         $body = ['fields' => (object) $fields];
         if ($player !== null) {
@@ -44,6 +46,9 @@ class Signals extends Resource
         }
         if ($at !== null) {
             $body['at'] = $at->format(DATE_ATOM);
+        }
+        if ($round !== null) {
+            $body['round'] = $round;
         }
 
         return $this->send('POST', '/signals/' . Client::segment($key), $body, $this->lang());

@@ -1,8 +1,8 @@
 # friendlyplay-helper
 
 Einfache Anbindung von Silverstripe 6 an [friendlyplay](https://friendlyplay.atw.cx/wiki):
-Ergebnisse in Leaderboards eintragen, Ranglisten abrufen, Spieler verwalten, Signale auslösen
-und Achievements freischalten.
+Ergebnisse in Leaderboards eintragen, Ranglisten abrufen, Spieler verwalten, Signale auslösen,
+Achievements freischalten und Spielrunden führen.
 
 ```php
 FriendlyPlay::singleton()->Leaderboards->add('highscore', 1250, 'player-42');
@@ -18,7 +18,8 @@ geheime Zugangscode bleibt auf dem Server und gelangt nie in den Browser.
 In friendlyplay das Spiel öffnen → **API-Zugang** → neuen Zugang anlegen und die nötigen Rechte
 anhaken (zum Eintragen von Ergebnissen mindestens „Leaderboard-Ergebnisse eintragen“, zum
 Anzeigen von Ranglisten und Achievements „lesen“, für `Players` „Spieler verwalten“, für
-`Achievements->unlock()`/`revoke()` „Achievements freischalten und entziehen“).
+`Achievements->unlock()`/`revoke()` „Achievements freischalten und entziehen“, für `Rounds` zum
+Starten, Ändern und Fortschritt speichern „Spielrunden starten und ändern, Fortschritt speichern“).
 
 Notiere dir **Zugangs-ID** (`gk_…`) und **Zugangscode** (`gs_…`). Den Code zeigt friendlyplay
 **nur einmal** an.
@@ -52,6 +53,7 @@ sprichst du sie über ihren **Key** an (z. B. `highscore`). Einstellungen beim L
 - **Werte**: Zahl oder Zeit (Zeit wird in Millisekunden übertragen)
 - **Reihenfolge**: mehr oder weniger ist besser
 - **Ergebnisse je Spieler**: alle, nur das beste oder nur das schlechteste
+- **Rangliste je Spielrunde**: jede Runde hat ihre eigene Rangliste (siehe [Spielrunden](#spielrunden))
 
 ### 5. Verbindung prüfen
 
@@ -117,6 +119,14 @@ $fp->Achievements->unlock('geheimer-raum', 'player-42');   // nichts passiert, w
 $fp->Achievements->revoke('geheimer-raum', 'player-42');   // wieder entziehen
 ```
 
+**Spielrunde:** Ergebnisse und Signale können zu einer Runde gehören, siehe
+[Spielrunden](#spielrunden):
+
+```php
+$fp->Leaderboards->add('punkte', 12, 'player-42', round: 'match-8812');
+$fp->Signals->trigger('tor', ['minute' => 17], 'player-42', round: 'match-8812');
+```
+
 **Viele Einträge auf einmal** (Fehler einzelner Einträge stehen im Ergebnis, statt eine
 Exception auszulösen):
 
@@ -126,6 +136,7 @@ use Atwx\FriendlyPlay\BatchItem;
 $results = $fp->batch([
     BatchItem::score('highscore', 1250, 'player-42'),
     BatchItem::signal('runde-beendet', ['runde' => 3], 'player-42'),
+    BatchItem::score('punkte', 12, 'player-42', round: 'match-8812'),
 ]);
 ```
 
@@ -133,6 +144,7 @@ $results = $fp->batch([
 
 ```php
 $fp->Leaderboards->ranking('highscore', 10);  // Top 10: items[] mit rank, name, value, display
+$fp->Leaderboards->ranking('punkte', 10, round: 'match-8812');  // nur die Ergebnisse dieser Runde
 $fp->Leaderboards->get('highscore');          // Einstellungen + entryCount
 $fp->Leaderboards->all();
 
@@ -156,6 +168,49 @@ Ein Achievement enthält `key`, `title`, `lockedDescription`, `unlockedDescripti
 Mit Spieler kommen `unlocked`, `unlockedAt` und `progress` dazu,
 z. B. `[['signal' => 'station-erreicht', 'count' => 7, 'required' => 10]]`.
 Versteckte Achievements (`hidden`) solltest du erst nach dem Freischalten anzeigen.
+
+## Spielrunden
+
+Eine Spielrunde ist eine Runde, ein Match oder ein Durchgang deines Spiels. Sie hat beliebig viele
+Spieler, je Spieler einen **Fortschritt** und für die ganze Runde **Einstellungen**. Beides ist
+beliebiges JSON (bis 64 KB), dessen Format dein Spiel bestimmt; im Code einfach Arrays.
+Runden sprichst du über ihren **Key** an, z. B. deine Match-ID.
+
+```php
+// Starten – Key, Spieler und Einstellungen sind optional (ohne Key erzeugt friendlyplay einen: r-…)
+$round = $fp->Rounds->start('match-8812', ['player-42', 'player-7'], ['map' => 'harbour'], 'Finale');
+
+$fp->Rounds->join('match-8812', 'player-9');                         // weiterer Spieler
+$fp->Rounds->join('match-8812', 'player-9', ['level' => 1]);         // … gleich mit Fortschritt
+$fp->Rounds->saveProgress('match-8812', 'player-42', ['level' => 3, 'coins' => 120]);
+$fp->Rounds->progress('match-8812', 'player-42');                    // ['level' => 3, 'coins' => 120]
+$fp->Rounds->leave('match-8812', 'player-9');                        // Fortschritt verschwindet
+
+$fp->Rounds->saveSettings('match-8812', ['map' => 'desert']);
+$fp->Rounds->update('match-8812', ['title' => 'Finale (Rückspiel)']);
+$fp->Rounds->finish('match-8812');                                   // beendet, endedAt wird gesetzt
+$fp->Rounds->delete('match-8812');   // Signale und Ergebnisse bleiben, nur ohne Runde
+```
+
+Abrufen:
+
+```php
+$fp->Rounds->get('match-8812');            // Runde oder null
+$fp->Rounds->all();                        // alle, die neuesten zuerst
+$fp->Rounds->all('player-42');             // nur die eines Spielers
+$fp->Rounds->running('player-42');         // nur laufende (all(status: Rounds::FINISHED) für beendete)
+$fp->Rounds->participant('match-8812', 'player-42');  // Teilnahme oder null
+```
+
+Eine Runde enthält `key`, `title`, `status` (`running`/`finished`), `startedAt`, `endedAt`,
+`settings`, `signalCount` und `players`. Jede Teilnahme in `players` hat `identifier`,
+`displayName`, `progress` und `joinedAt`.
+
+Signale und Ergebnisse ordnest du mit `round:` einer Runde zu (bei `Signals->trigger()`,
+`Leaderboards->add()`, `BatchItem::signal()` und `BatchItem::score()`). Nimmt der Spieler noch
+nicht teil, kommt er dabei automatisch dazu. Hat ein Leaderboard die Einstellung **Rangliste je
+Spielrunde** (`perRound`), braucht jedes Ergebnis eine Runde, und „nur das beste Ergebnis je
+Spieler“ gilt je Runde.
 
 ## Sprachen
 
@@ -193,8 +248,8 @@ einmal nicht erreichbar ist. Am Rückgabewert siehst du direkt, ob die Anfrage d
 |---|---|
 | Array mit Daten | erfolgreich |
 | `false` | Fehler (bei `delete()`: `true` / `false`) |
-| `null` | nur bei `get()`: gibt es nicht |
-| `[]` | bei `all()`, `forPlayer()`, `unlocked()`: leer **oder** Fehler, siehe `lastError()` |
+| `null` | nur bei `get()`, `participant()`: gibt es nicht |
+| `[]` | bei `all()`, `running()`, `forPlayer()`, `unlocked()`: leer **oder** Fehler, siehe `lastError()` |
 
 ```php
 if ($fp->Leaderboards->add('highscore', $score, 'player-' . $player->ID)) {

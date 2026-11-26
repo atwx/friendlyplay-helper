@@ -3,7 +3,6 @@
 namespace Atwx\FriendlyPlay\Resources;
 
 use Atwx\FriendlyPlay\Client;
-use Atwx\FriendlyPlay\FriendlyPlayException;
 
 /**
  * Spieler des Spiels: $fp->Players->add('user-42', 'Mia').
@@ -29,16 +28,7 @@ class Players extends Resource
      */
     public function get(string $identifier): array|null|false
     {
-        return $this->friendlyPlay->attempt(function () use ($identifier) {
-            try {
-                return $this->client()->request('GET', $this->path($identifier));
-            } catch (FriendlyPlayException $e) {
-                if ($e->isNotFound()) {
-                    return null;
-                }
-                throw $e;
-            }
-        });
+        return $this->fetchOrNull($this->path($identifier));
     }
 
     public function exists(string $identifier): bool

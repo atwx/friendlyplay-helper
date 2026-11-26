@@ -2,6 +2,7 @@
 
 namespace Atwx\FriendlyPlay\Tests;
 
+use Atwx\FriendlyPlay\BatchItem;
 use Atwx\FriendlyPlay\Client;
 use Atwx\FriendlyPlay\FriendlyPlay;
 use Atwx\FriendlyPlay\FriendlyPlayException;
@@ -327,5 +328,107 @@ class ClientTest extends TestCase
 
         $this->assertSame(['a', 'b'], array_column($fp->Players->all(), 'identifier'));
         $this->assertSame('limit=500&offset=1', $this->history[1]['request']->getUri()->getQuery());
+    }
+
+    public function testRoundStartSendsOnlyGivenFields(): void
+    {
+        $fp = new FriendlyPlay($this->client(
+            $this->json(201, ['key' => 'match-8812', 'status' => 'running']),
+            $this->json(201, ['key' => 'r-abc'])
+        ));
+
+        $round = $fp->Rounds->start('match-8812', ['user-42', 'user-7'], ['map' => 'harbour']);
+        $this->assertSame('running', $round['status']);
+        $fp->Rounds->start();
+
+        $request = $this->history[0]['request'];
+        $this->assertSame('POST', $request->getMethod());
+        $this->assertSame('/api/game/v1/rounds', $request->getUri()->getPath());
+        $this->assertSame(
+            '{"key":"match-8812","settings":{"map":"harbour"},"players":["user-42","user-7"]}',
+            (string) $request->getBody()
+        );
+        $this->assertSame('[]', (string) $this->history[1]['request']->getBody());
+    }
+
+    public function testRoundListFiltersAndFinish(): void
+    {
+        $fp = new FriendlyPlay($this->client(
+            $this->json(200, ['items' => [['key' => 'm1']], 'total' => 1, 'limit' => 500, 'offset' => 0]),
+            $this->json(200, ['key' => 'm1', 'status' => 'finished'])
+        ));
+
+        $this->assertSame(['m1'], array_column($fp->Rounds->running('user-42'), 'key'));
+        $this->assertSame(
+            'player=user-42&status=running&limit=500&offset=0',
+            $this->history[0]['request']->getUri()->getQuery()
+        );
+
+        $fp->Rounds->finish('m1');
+        $request = $this->history[1]['request'];
+        $this->assertSame('PATCH', $request->getMethod());
+        $this->assertSame('/api/game/v1/rounds/m1', $request->getUri()->getPath());
+        $this->assertSame('{"status":"finished"}', (string) $request->getBody());
+    }
+
+    public function testRoundGetAndParticipantAreNullWhenUnknown(): void
+    {
+        $fp = (new FriendlyPlay($this->client(
+            $this->json(404, ['error' => 'Unknown round']),
+            $this->json(404, ['error' => 'Not in round'])
+        )))->setThrowExceptions(true);
+
+        $this->assertNull($fp->Rounds->get('m1'));
+        $this->assertNull($fp->Rounds->progress('m1', 'user 42'));
+        $this->assertSame(
+            '/api/game/v1/rounds/m1/players/user%2042',
+            $this->history[1]['request']->getUri()->getPath()
+        );
+    }
+
+    public function testRoundJoinLeaveAndProgress(): void
+    {
+        $fp = new FriendlyPlay($this->client(
+            $this->json(201, ['identifier' => 'user-42', 'progress' => null]),
+            $this->json(200, ['identifier' => 'user-42', 'progress' => ['level' => 3]]),
+            $this->json(200, ['identifier' => 'user-42', 'progress' => ['level' => 3]]),
+            $this->json(200, ['identifier' => 'user-42', 'progress' => null]),
+            $this->json(200, ['deleted' => true])
+        ));
+
+        $fp->Rounds->join('m1', 'user-42');
+        $fp->Rounds->saveProgress('m1', 'user-42', ['level' => 3]);
+        $this->assertSame(['level' => 3], $fp->Rounds->progress('m1', 'user-42'));
+        $fp->Rounds->saveProgress('m1', 'user-42', null);
+        $this->assertTrue($fp->Rounds->leave('m1', 'user-42'));
+
+        $this->assertSame('/api/game/v1/rounds/m1/players', $this->history[0]['request']->getUri()->getPath());
+        $this->assertSame('{"player":"user-42"}', (string) $this->history[0]['request']->getBody());
+        $this->assertSame('PATCH', $this->history[1]['request']->getMethod());
+        $this->assertSame('{"progress":{"level":3}}', (string) $this->history[1]['request']->getBody());
+        $this->assertSame('{"progress":null}', (string) $this->history[3]['request']->getBody());
+        $this->assertSame('DELETE', $this->history[4]['request']->getMethod());
+    }
+
+    public function testRoundIsSentWithSignalsEntriesRankingAndBatch(): void
+    {
+        $fp = new FriendlyPlay($this->client(
+            $this->json(201, ['id' => 1]),
+            $this->json(201, ['kept' => true]),
+            $this->json(200, ['items' => []])
+        ));
+
+        $fp->Signals->trigger('start', [], 'user-42', round: 'm1');
+        $fp->Leaderboards->add('punkte', 12, 'user-42', round: 'm1');
+        $fp->Leaderboards->ranking('punkte', round: 'm1');
+
+        $bodies = array_map(fn($h) => (string) $h['request']->getBody(), $this->history);
+        $this->assertSame('{"fields":{},"player":"user-42","round":"m1"}', $bodies[0]);
+        $this->assertSame('{"value":12,"player":"user-42","round":"m1"}', $bodies[1]);
+        $this->assertSame('limit=10&offset=0&round=m1', $this->history[2]['request']->getUri()->getQuery());
+
+        $this->assertSame('m1', BatchItem::score('punkte', 12, 'user-42', round: 'm1')['round']);
+        $this->assertSame('m1', BatchItem::signal('start', [], 'user-42', round: 'm1')['round']);
+        $this->assertArrayNotHasKey('round', BatchItem::signal('start'));
     }
 }

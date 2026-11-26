@@ -4,6 +4,7 @@ namespace Atwx\FriendlyPlay\Resources;
 
 use Atwx\FriendlyPlay\Client;
 use Atwx\FriendlyPlay\FriendlyPlay;
+use Atwx\FriendlyPlay\FriendlyPlayException;
 
 /**
  * Basis der Ressourcen ($fp->Players, $fp->Leaderboards, …).
@@ -43,6 +44,26 @@ abstract class Resource
     protected function send(string $method, string $path, ?array $body = null, array $query = []): array|false
     {
         return $this->friendlyPlay->attempt(fn() => $this->client()->request($method, $path, $body, $query));
+    }
+
+    /**
+     * GET auf ein einzelnes Objekt; null, wenn es das nicht gibt (404), false bei Fehler.
+     *
+     * @param array<string, scalar> $query
+     * @return array<mixed>|null|false
+     */
+    protected function fetchOrNull(string $path, array $query = []): array|null|false
+    {
+        return $this->friendlyPlay->attempt(function () use ($path, $query) {
+            try {
+                return $this->client()->request('GET', $path, null, $query);
+            } catch (FriendlyPlayException $e) {
+                if ($e->isNotFound()) {
+                    return null;
+                }
+                throw $e;
+            }
+        });
     }
 
     /**
