@@ -14,7 +14,7 @@ use JsonException;
  * Zugangscode), JSON und Fehlerbehandlung. Für den Alltag ist die Fassade
  * FriendlyPlay gedacht; dieser Client steht für alles andere zur Verfügung.
  *
- * @see https://friendlyplay.atw.cx/wiki/entwickler/spiel-server
+ * @see https://friendlyplay.eu/wiki/entwickler/spiel-server
  */
 class Client
 {
@@ -23,7 +23,7 @@ class Client
     private ClientInterface $http;
 
     /**
-     * @param string $baseUrl Adresse des friendlyplay-Servers, z.B. https://friendlyplay.atw.cx
+     * @param string $baseUrl Adresse des friendlyplay-Servers, z.B. https://friendlyplay.eu
      * @param string $access Zugangs-ID (gk_…)
      * @param string|null $code Zugangscode (gs_…); ohne Code sind nur Sitzungs-Anfragen möglich
      */

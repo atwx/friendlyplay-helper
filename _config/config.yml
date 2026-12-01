@@ -6,7 +6,7 @@ Name: friendlyplay-helper
 #   FRIENDLYPLAY_ACCESS  Zugangs-ID (gk_…)
 #   FRIENDLYPLAY_CODE    Zugangscode (gs_…) – geheim, nie ins Repository!
 Atwx\FriendlyPlay\FriendlyPlay:
-  base_url: 'https://friendlyplay.atw.cx'
+  base_url: 'https://friendlyplay.eu'
   timeout: 5
   # Sprache der Achievement-Texte, z.B. 'en' oder 'fr, en' (null = erste Sprache des Spiels)
   # language: 'en'

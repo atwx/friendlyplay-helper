@@ -1,6 +1,6 @@
 # friendlyplay-helper
 
-Einfache Anbindung von Silverstripe 6 an [friendlyplay](https://friendlyplay.atw.cx/wiki):
+Einfache Anbindung von Silverstripe 6 an [friendlyplay](https://friendlyplay.eu/wiki):
 Ergebnisse in Leaderboards eintragen, Ranglisten abrufen, Spieler verwalten, Signale auslösen,
 Achievements freischalten und Spielrunden führen.
 
@@ -43,7 +43,7 @@ FRIENDLYPLAY_ACCESS="gk_…"   # Zugangs-ID
 FRIENDLYPLAY_CODE="gs_…"     # Zugangscode – geheim, nie committen!
 ```
 
-Optional: `FRIENDLYPLAY_URL`, falls nicht `https://friendlyplay.atw.cx` verwendet wird.
+Optional: `FRIENDLYPLAY_URL`, falls nicht `https://friendlyplay.eu` verwendet wird.
 
 ### 4. Leaderboards, Signale und Achievements in friendlyplay anlegen
 
@@ -307,7 +307,7 @@ Fehlende Zugangsdaten in der `.env` sind ebenfalls ein Fehler (`false`). Mit
 - **Konfiguration per YAML:** `Atwx\FriendlyPlay\FriendlyPlay.base_url`, `.timeout` (Sekunden),
   `.throw_exceptions`, `.language` und `.use_locale`.
 - Der Low-Level-Client wirft immer `FriendlyPlayException`.
-- API-Referenz: [friendlyplay-Wiki → Für Entwickler](https://friendlyplay.atw.cx/wiki/entwickler)
+- API-Referenz: [friendlyplay-Wiki → Für Entwickler](https://friendlyplay.eu/wiki/entwickler)
 
 ## Tests
 

@@ -42,7 +42,7 @@ class FriendlyPlay
     use Configurable;
 
     /** Adresse des friendlyplay-Servers, falls FRIENDLYPLAY_URL nicht gesetzt ist. */
-    private static string $base_url = 'https://friendlyplay.atw.cx';
+    private static string $base_url = 'https://friendlyplay.eu';
 
     /** Timeout je Anfrage in Sekunden. */
     private static float $timeout = 5;
